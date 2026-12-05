@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Irish Employment Law Study Game</title>
+  <!-- Load Tailwind CSS for responsive styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter font for clean legibility -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 3D Flip Card Animations for Flashcards Mode */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .transform-style-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    /* Subtle shake animation for wrong match */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.3s ease-in-out;
+    }
+
+    /* Pop animation for correct match */
+    @keyframes pop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: pop 0.3s ease-out;
+    }
+
+    /* Confetti canvas overlay */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-gradient-to-b from-slate-50 to-indigo-50/40">
+  <!-- Confetti Canvas for Celebrations -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-3xl mx-auto px-4 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <span class="inline-block text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+          NCI Exam Prep • Simple English
+        </span>
+        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
+          Irish Employment Law Study Game
+        </h1>
+      </div>
+      <div class="flex items-center gap-2 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">
+        <span class="text-amber-600 text-base">★</span>
+        <span class="text-xs font-semibold text-amber-900">Stars:</span>
+        <span id="global-stars" class="text-sm font-extrabold text-amber-700">0</span>
+      </div>
+    </div>
+
+    <!-- Mode Navigation Tabs -->
+    <nav class="max-w-3xl mx-auto px-4 pb-3">
+      <div class="grid grid-cols-3 gap-2 bg-slate-100 p-1.5 rounded-2xl">
+        <button
+          id="tab-match"
+          onclick="switchTab('match')"
+          class="tab-btn py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition-all bg-white text-indigo-700 shadow-sm"
+        >
+          1. Statute Match
+        </button>
+        <button
+          id="tab-quiz"
+          onclick="switchTab('quiz')"
+          class="tab-btn py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900"
+        >
+          2. Exam Quiz
+        </button>
+        <button
+          id="tab-cards"
+          onclick="switchTab('cards')"
+          class="tab-btn py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900"
+        >
+          3. Flashcards
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-5 sm:py-7">
+    
+    <!-- ========================================== -->
+    <!-- MODE 1: STATUTE MATCH GAME                 -->
+    <!-- ========================================== -->
+    <section id="view-match" class="space-y-5">
+      <!-- Instructions & Stage Progress -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 id="match-stage-title" class="text-base sm:text-lg font-extrabold text-slate-900">
+            Round 1: Match Each Act to What It Does
+          </h2>
+          <span id="match-progress-badge" class="text-xs font-bold bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full">
+            0 / 3 Matched
+          </span>
+        </div>
+        <p id="match-instruction" class="text-sm text-slate-600">
+          Tap an <strong>Act</strong> on the left, then tap its <strong>Main Job</strong> on the right.
+        </p>
+        <!-- Visual Progress Bar -->
+        <div class="w-full bg-slate-100 h-2.5 rounded-full mt-3 overflow-hidden">
+          <div id="match-progress-bar" class="bg-indigo-600 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Feedback Banner -->
+      <div id="match-feedback" class="hidden rounded-2xl p-3.5 text-sm font-semibold border transition-all"></div>
+
+      <!-- Two-Column Match Grid -->
+      <div id="match-board" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Left Column: Acts -->
+        <div class="space-y-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">
+            Step 1: Pick an Act
+          </div>
+          <div id="match-left-col" class="space-y-3"></div>
+        </div>
+
+        <!-- Right Column: Descriptions / Rules -->
+        <div class="space-y-3">
+          <div id="match-right-label" class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">
+            Step 2: Pick What It Does
+          </div>
+          <div id="match-right-col" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- Round Complete Card -->
+      <div id="match-complete" class="hidden bg-white rounded-3xl p-6 sm:p-8 border-2 border-emerald-200 shadow-md text-center space-y-4">
+        <div class="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center text-2xl font-black mx-auto">
+          ✓
+        </div>
+        <h3 id="match-complete-title" class="text-xl font-extrabold text-slate-900">
+          Great Job! Round Complete!
+        </h3>
+        <p id="match-complete-text" class="text-sm sm:text-base text-slate-600 max-w-md mx-auto">
+          You matched all three Acts cleanly. Ready for Round 2 (Key Numbers & Rules)?
+        </p>
+        <div class="pt-2 flex flex-wrap justify-center gap-3">
+          <button
+            id="match-next-btn"
+            onclick="nextMatchRound()"
+            class="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-sm sm:text-base shadow-sm transition-all"
+          >
+            Start Round 2: Key Rules →
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Memory Cheat-Sheet Box -->
+      <div class="bg-indigo-900 text-white rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="text-xs font-bold uppercase tracking-wider text-indigo-300 mb-2">
+          Easy Memory Trick (U - R - P)
+        </div>
+        <ul class="space-y-1.5 text-xs sm:text-sm text-indigo-50">
+          <li><strong>U</strong>nfair Dismissals (1977–2015) = <strong>U</strong>nfair firing (12 months' service → max <strong>104 weeks' pay</strong>).</li>
+          <li><strong>R</strong>edundancy Payments (1967–2022) = <strong>R</strong>eceiving a lump sum (<strong>104 weeks' service</strong> + age 16+).</li>
+          <li><strong>P</strong>rotection of Employment (1977–2024) = <strong>P</strong>eople in groups (<strong>30-day</strong> warning for big layoffs).</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- MODE 2: QUICK EXAM QUIZ                    -->
+    <!-- ========================================== -->
+    <section id="view-quiz" class="hidden space-y-5">
+      <!-- Quiz Top Bar -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span id="quiz-counter" class="text-xs font-bold uppercase tracking-wider text-indigo-600">
+            Question 1 of 10
+          </span>
+          <span id="quiz-score-badge" class="text-xs font-bold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">
+            Score: 0
+          </span>
+        </div>
+        <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+          <div id="quiz-progress-bar" class="bg-indigo-600 h-full rounded-full transition-all duration-300" style="width: 10%"></div>
+        </div>
+      </div>
+
+      <!-- Active Question Card -->
+      <div id="quiz-card" class="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200 shadow-sm space-y-5">
+        <div>
+          <span id="quiz-topic-tag" class="inline-block text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg mb-2">
+            Statutes
+          </span>
+          <h2 id="quiz-question" class="text-base sm:text-xl font-extrabold text-slate-900 leading-snug">
+            Loading question...
+          </h2>
+        </div>
+
+        <!-- Options List -->
+        <div id="quiz-options" class="space-y-3"></div>
+
+        <!-- Instant Simple-English Explanation -->
+        <div id="quiz-explanation" class="hidden rounded-2xl p-4 text-sm leading-relaxed border"></div>
+
+        <!-- Next Button -->
+        <div id="quiz-next-wrap" class="hidden pt-1 flex justify-end">
+          <button
+            onclick="nextQuizQuestion()"
+            class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-sm sm:text-base shadow-sm transition-all"
+          >
+            Next Question →
+          </button>
+        </div>
+      </div>
+
+      <!-- Quiz Final Result Card -->
+      <div id="quiz-result" class="hidden bg-white rounded-3xl p-6 sm:p-8 border-2 border-indigo-200 shadow-md text-center space-y-4">
+        <div class="w-16 h-16 bg-indigo-100 text-indigo-700 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto">
+          🎓
+        </div>
+        <h3 class="text-2xl font-extrabold text-slate-900">Quiz Finished!</h3>
+        <p id="quiz-final-score" class="text-lg font-bold text-indigo-700">
+          You scored 0 out of 10
+        </p>
+        <p id="quiz-final-message" class="text-sm sm:text-base text-slate-600 max-w-md mx-auto">
+          Great practice for your NCI Employment Law exam!
+        </p>
+        <div class="pt-2">
+          <button
+            onclick="restartQuiz()"
+            class="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-sm sm:text-base shadow-sm transition-all"
+          >
+            Play Quiz Again ↻
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- MODE 3: STUDY FLASHCARDS (3 ACTS + 8 CASES)-->
+    <!-- ========================================== -->
+    <section id="view-cards" class="hidden space-y-5">
+      <!-- Filter Pills -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2">
+          <button
+            onclick="filterCards('all')"
+            id="filter-all"
+            class="card-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition-all"
+          >
+            All (11)
+          </button>
+          <button
+            onclick="filterCards('statute')"
+            id="filter-statute"
+            class="card-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all"
+          >
+            3 Core Acts
+          </button>
+          <button
+            onclick="filterCards('case')"
+            id="filter-case"
+            class="card-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all"
+          >
+            8 Key Cases
+          </button>
+        </div>
+        <span id="card-counter" class="text-xs font-bold text-slate-500">
+          Card 1 of 11
+        </span>
+      </div>
+
+      <!-- Interactive Flip Card -->
+      <div class="perspective-1000 w-full">
+        <div
+          id="flashcard-inner"
+          onclick="flipCard()"
+          class="transform-style-3d relative w-full min-h-[290px] sm:min-h-[310px] cursor-pointer select-none"
+        >
+          <!-- FRONT OF CARD -->
+          <div class="backface-hidden absolute inset-0 bg-white rounded-3xl p-6 sm:p-8 border-2 border-slate-200 shadow-md flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2">
+              <span id="card-front-badge" class="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-50 text-indigo-700">
+                Core Statute
+              </span>
+              <span class="text-xs font-semibold text-slate-400">
+                Tap card to flip ↻
+              </span>
+            </div>
+
+            <div class="my-auto py-4 text-center space-y-3">
+              <h3 id="card-front-title" class="text-xl sm:text-2xl font-extrabold text-slate-900">
+                Unfair Dismissals Acts 1977–2015
+              </h3>
+              <p id="card-front-sub" class="text-sm sm:text-base text-slate-600 max-w-lg mx-auto">
+                What is the main rule and key number for this Act?
+              </p>
+            </div>
+
+            <div class="text-center">
+              <span class="inline-block text-xs font-bold text-indigo-600 bg-indigo-50 px-4 py-2 rounded-xl">
+                Tap to see answer
+              </span>
+            </div>
+          </div>
+
+          <!-- BACK OF CARD -->
+          <div class="backface-hidden rotate-y-180 absolute inset-0 bg-slate-900 text-white rounded-3xl p-6 sm:p-8 border-2 border-indigo-500 shadow-md flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2">
+              <span id="card-back-badge" class="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-500/30 text-indigo-200">
+                Act & Result
+              </span>
+              <span class="text-xs font-semibold text-slate-400">
+                Tap to flip back ↺
+              </span>
+            </div>
+
+            <div id="card-back-body" class="my-auto py-3 space-y-3 text-sm sm:text-base leading-relaxed">
+              <!-- Populated dynamically -->
+            </div>
+
+            <div class="text-center">
+              <span class="inline-block text-xs font-semibold text-indigo-300">
+                Use the buttons below to track your progress
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Flashcard Action Controls -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <button
+          onclick="prevCard()"
+          class="py-3.5 px-3 rounded-2xl bg-white border border-slate-200 hover:bg-slate-50 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm shadow-sm transition-all"
+        >
+          ← Previous
+        </button>
+        <button
+          onclick="markCardPractice()"
+          class="py-3.5 px-3 rounded-2xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 font-bold text-xs sm:text-sm transition-all"
+        >
+          Practice Again ↻
+        </button>
+        <button
+          onclick="markCardGotIt()"
+          class="py-3.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-sm transition-all"
+        >
+          Got It! ✓
+        </button>
+        <button
+          onclick="nextCard()"
+          class="py-3.5 px-3 rounded-2xl bg-white border border-slate-200 hover:bg-slate-50 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm shadow-sm transition-all"
+        >
+          Next →
+        </button>
+      </div>
+
+      <!-- Mastered Counter -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
+        <span class="text-xs sm:text-sm font-semibold text-slate-600">
+          Cards Mastered ("Got It!"):
+        </span>
+        <span id="cards-mastered-count" class="text-sm font-extrabold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+          0 / 11 Mastered
+        </span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Simple Footer -->
+  <footer class="max-w-3xl w-full mx-auto px-4 py-5 text-center text-xs text-slate-400">
+    Irish Employment Law Exam Study Helper • Short & Simple English
+  </footer>
+
+  <script>
+    // =========================================================
+    // 1. STUDY DATA (3 CORE STATUTES & 8 KEY CASES)
+    // =========================================================
+    const STATUTES = [
+      {
+        id: 'uda',
+        name: 'Unfair Dismissals Acts 1977–2015',
+        shortName: 'Unfair Dismissals Acts 1977–2015',
+        job: 'Protects workers from being fired without a fair reason and fair process.',
+        rule: 'Usually needs 12 months’ service; remedies are job back or pay capped at 104 weeks.'
+      },
+      {
+        id: 'rpa',
+        name: 'Redundancy Payments Acts 1967–2022',
+        shortName: 'Redundancy Payments Acts 1967–2022',
+        job: 'Gives a statutory lump sum payment when a worker loses their job because the role disappears.',
+        rule: 'Needs 104 weeks (2 years) of service and age 16+ for a statutory lump sum.'
+      },
+      {
+        id: 'pea',
+        name: 'Protection of Employment Acts 1977–2024',
+        shortName: 'Protection of Employment Acts 1977–2024',
+        job: 'Forces employers to consult staff and notify the Minister before big group (collective) redundancies.',
+        rule: 'Needs at least 30 days’ consultation and notice to the Minister for collective layoffs.'
+      }
+    ];
+
+    const QUIZ_QUESTIONS = [
+      {
+        topic: 'Core Statutes',
+        question: 'Which Act gives a worker a statutory lump sum payment when their role disappears?',
+        options: [
+          'Redundancy Payments Acts 1967–2022',
+          'Unfair Dismissals Acts 1977–2015',
+          'Protection of Employment Acts 1977–2024',
+          'Protected Disclosures Act 2014'
+        ],
+        correct: 0,
+        explanation: 'Correct! The Redundancy Payments Acts 1967–2022 cover statutory lump sum payments when a role genuinely ends (after 104 weeks’ service).'
+      },
+      {
+        topic: 'Core Statutes',
+        question: 'Which Act requires 30 days’ staff consultation and Minister notice before large group redundancies?',
+        options: [
+          'Redundancy Payments Acts 1967–2022',
+          'Protection of Employment Acts 1977–2024',
+          'Employment Equality Acts 1998–2021',
+          'Temporary Agency Work Act 2012'
+        ],
+        correct: 1,
+        explanation: 'Yes! Protection of Employment Acts 1977–2024 = People in groups (30-day consultation before collective layoffs).'
+      },
+      {
+        topic: 'Core Statutes',
+        question: 'Under the Unfair Dismissals Acts 1977–2015, what is the maximum financial compensation a worker can win?',
+        options: [
+          '26 weeks’ pay',
+          '52 weeks’ pay',
+          '104 weeks’ pay',
+          '156 weeks’ pay'
+        ],
+        correct: 2,
+        explanation: 'Spot on! Compensation under the Unfair Dismissals Acts 1977–2015 is capped at 104 weeks’ pay (2 years), confirmed in X Internet v Rooney.'
+      },
+      {
+        topic: 'Mary’s Scenario (Q3b)',
+        question: 'Mary’s branch closed and she was made redundant, even though she also worked in other areas where XYZ Limited later hired new staff. Why is this unfair?',
+        options: [
+          'Because a company can never close a branch',
+          'Because hiring new staff for jobs Mary could do shows unfair selection and poor process',
+          'Because Mary did not give 30 days’ notice',
+          'Because redundancy is illegal in Ireland'
+        ],
+        correct: 1,
+        explanation: 'Right! XYZ Limited had open jobs Mary could fill in its other areas. Hiring new people instead shows unfair selection (Loughran v Almac; Brennan v Paddy Power).'
+      },
+      {
+        topic: 'Johnny’s Scenario (Q3a)',
+        question: 'Johnny was fired on the spot for gross misconduct without a proper investigation or hearing. Which case shows one manager cannot both investigate and fire?',
+        options: [
+          'Beresford v SMMABS',
+          'Manning v 6Cats',
+          'Loughran v Almac',
+          'O’Neill v WIDA'
+        ],
+        correct: 2,
+        explanation: 'Yes! In Loughran v Almac, one manager investigated and fired the worker. It was held unfair dismissal for lack of fair, impartial procedures.'
+      },
+      {
+        topic: 'Key Case Law',
+        question: 'In Romano v Avoca, a worker with 17 years’ service made a mistake on fridge temperatures and was fired. What was the result?',
+        options: [
+          'Fair dismissal because any mistake allows firing',
+          'Unfair dismissal (€40,000 awarded) due to lack of proportionality and 17 years’ service',
+          'Case dismissed because she was an agency worker',
+          'Constructive dismissal (€420,172 awarded)'
+        ],
+        correct: 1,
+        explanation: 'Correct! Romano v Avoca shows firing must be proportionate—especially for a worker with 17 years’ clean service.'
+      },
+      {
+        topic: 'Key Case Law',
+        question: 'What happened in Brennan v Paddy Power?',
+        options: [
+          'The employer followed fair steps and made a reasonable decision, so the dismissal was FAIR',
+          'The worker won €420,172 for constructive dismissal',
+          'The worker got re-engaged after a fight',
+          'The worker won a whistleblowing claim'
+        ],
+        correct: 0,
+        explanation: 'Well done! Brennan v Paddy Power is your key case showing that when an employer follows fair steps and acts reasonably, the dismissal is FAIR.'
+      },
+      {
+        topic: 'Key Case Law',
+        question: 'What did X Internet v Rooney decide about compensation under the Unfair Dismissals Acts?',
+        options: [
+          'There is no cap on compensation',
+          'Unvested company shares (RSUs) count as weekly pay',
+          'Compensation is capped at 104 weeks’ pay and RSUs are not weekly pay',
+          'Only agency workers can claim'
+        ],
+        correct: 2,
+        explanation: 'Exact! X Internet v Rooney upheld the payout up to the 104-week pay cap and ruled unvested RSUs are not part of weekly pay.'
+      },
+      {
+        topic: 'Key Case Law',
+        question: 'Which case is about disability and the employer’s duty to consult and check reasonable accommodation?',
+        options: [
+          'Beresford v SMMABS',
+          'Flannery v Xerotech Ltd',
+          'Manning v 6Cats',
+          'Romano v Avoca'
+        ],
+        correct: 0,
+        explanation: 'Yes! Beresford v SMMABS (Employment Equality Acts 1998–2021) requires employers to consult and consider reasonable help for a disability.'
+      },
+      {
+        topic: 'Key Case Law',
+        question: 'Which case involves whistleblowing (Protected Disclosures Act 2014, as amended 2022) and stopping a demotion?',
+        options: [
+          'Manning v 6Cats',
+          'O’Neill v WIDA',
+          'Brennan v Paddy Power',
+          'Loughran v Almac'
+        ],
+        correct: 1,
+        explanation: 'Great job! In O’Neill v WIDA, the worker blew the whistle, faced penalisation, and won €323,240 plus stopped the demotion.'
+      }
+    ];
+
+    const FLASHCARDS = [
+      // 3 Core Statutes
+      {
+        type: 'statute',
+        badgeFront: 'Core Statute 1 of 3',
+        title: 'Unfair Dismissals Acts 1977–2015',
+        prompt: 'What does this Act protect, what service is needed, and what are the remedies?',
+        backHtml: `
+          <p><strong class="text-indigo-300">Main Job:</strong> Protects workers from being fired without a fair reason and fair process.</p>
+          <p><strong class="text-indigo-300">Service Needed:</strong> Usually 12 months’ continuous service.</p>
+          <p><strong class="text-emerald-300">Remedies:</strong> Job back (reinstatement or re-engagement) OR pay capped at <strong>104 weeks</strong>.</p>
+        `
+      },
+      {
+        type: 'statute',
+        badgeFront: 'Core Statute 2 of 3',
+        title: 'Redundancy Payments Acts 1967–2022',
+        prompt: 'When does this Act apply and what is the service rule?',
+        backHtml: `
+          <p><strong class="text-indigo-300">Main Job:</strong> Gives a statutory lump sum payment when a worker loses their job because the role disappears.</p>
+          <p><strong class="text-emerald-300">Key Rule:</strong> Needs at least <strong>104 weeks (2 years)</strong> of service and age <strong>16+</strong>.</p>
+        `
+      },
+      {
+        type: 'statute',
+        badgeFront: 'Core Statute 3 of 3',
+        title: 'Protection of Employment Acts 1977–2024',
+        prompt: 'What does this Act require for big group (collective) redundancies?',
+        backHtml: `
+          <p><strong class="text-indigo-300">Main Job:</strong> Protects staff during big group (collective) redundancies.</p>
+          <p><strong class="text-emerald-300">Key Rule:</strong> Employer must consult staff and notify the Minister at least <strong>30 days</strong> before dismissals take effect.</p>
+        `
+      },
+      // 8 Key Cases
+      {
+        type: 'case',
+        badgeFront: 'Key Case 1 of 8',
+        title: 'Loughran v Almac',
+        prompt: 'What happened, what was the issue, and what was the result?',
+        backHtml: `
+          <p><strong class="text-indigo-300">Act:</strong> Unfair Dismissals Acts 1977–2015</p>
+          <p><strong class="text-indigo-300">What Happened & Issue:</strong> A worker hit back in a workplace fight and one manager investigated and fired him; issue was fair procedures (two separate managers).</p>
+          <p><strong class="text-emerald-300">Result:</strong> Unfair dismissal; worker got their job back (re-engagement).</p>
+        `
+      },
+      {
+        type: 'case',
+        badgeFront: 'Key Case 2 of 8',
+        title: 'Romano v Avoca',
+        prompt: 'What happened, what was the issue, and what was the result?',
+        backHtml: `
+          <p><strong class="text-indigo-300">Act:</strong> Unfair Dismissals Acts 1977–2015</p>
+          <p><strong class="text-indigo-300">What Happened & Issue:</strong> A worker with 17 years’ service made a mistake on fridge temperatures and was fired; issue was proportionality and long service.</p>
+          <p><strong class="text-emerald-300">Result:</strong> Unfair dismissal (€40,000 awarded).</p>
+        `
+      },
+      {
+        type: 'case',
+        badgeFront: 'Key Case 3 of 8',
+        title: 'Brennan v Paddy Power',
+        prompt: 'What happened, what was the issue, and what was the result?',
+        backHtml: `
+          <p><strong class="text-indigo-300">Act:</strong> Unfair Dismissals Acts 1977–2015</p>
+          <p><strong class="text-indigo-300">What Happened & Issue:</strong> A worker had attendance/login issues and argued low staffing made breaks hard; issue was fair steps and a reasonable employer decision.</p>
+          <p><strong class="text-amber-300">Result:</strong> Fair dismissal (€0 awarded).</p>
+        `
+      },
+      {
+        type: 'case',
+        badgeFront: 'Key Case 4 of 8',
+        title: 'Flannery v Xerotech Ltd',
+        prompt: 'What happened, what was the issue, and what was the result?',
+        backHtml: `
+          <p><strong class="text-indigo-300">Act:</strong> Unfair Dismissals Acts 1977–2015</p>
+          <p><strong class="text-indigo-300">What Happened & Issue:</strong> A worker faced system access cuts and broken trust/procedures; issue was constructive dismissal and broken trust.</p>
+          <p><strong class="text-emerald-300">Result:</strong> Constructive dismissal won (€420,172).</p>
+        `
+      },
+      {
+        type: 'case',
+        badgeFront: 'Key Case 5 of 8',
+        title: 'O’Neill v WIDA',
+        prompt: 'What happened, what was the issue, and what was the result?',
+        backHtml: `
+          <p><strong class="text-indigo-300">Act:</strong> Protected Disclosures Act 2014 (amended 2022)</p>
+          <p><strong class="text-indigo-300">What Happened & Issue:</strong> A worker raised protected concerns and faced demotion; issue was whistleblowing and penalisation.</p>
+          <p><strong class="text-emerald-300">Result:</strong> Won €323,240 and stopped the demotion.</p>
+        `
+      },
+      {
+        type: 'case',
+        badgeFront: 'Key Case 6 of 8',
+        title: 'Beresford v SMMABS',
+        prompt: 'What happened, what was the issue, and what was the result?',
+        backHtml: `
+          <p><strong class="text-indigo-300">Act:</strong> Employment Equality Acts 1998–2021</p>
+          <p><strong class="text-indigo-300">What Happened & Issue:</strong> A worker with a disability sought support at work; issue was disability and reasonable accommodation.</p>
+          <p><strong class="text-emerald-300">Result:</strong> Duty to consult and check reasonable help.</p>
+        `
+      },
+      {
+        type: 'case',
+        badgeFront: 'Key Case 7 of 8',
+        title: 'Manning v 6Cats',
+        prompt: 'What happened, what was the issue, and what was the result?',
+        backHtml: `
+          <p><strong class="text-indigo-300">Act:</strong> Protection of Employees (Temporary Agency Work) Act 2012</p>
+          <p><strong class="text-indigo-300">What Happened & Issue:</strong> A worker had fixed-term/agency arrangements; issue was agency worker status, employer of record, and control.</p>
+          <p><strong class="text-amber-300">Result:</strong> Claims failed (fixed-term/agency rules did not support claim).</p>
+        `
+      },
+      {
+        type: 'case',
+        badgeFront: 'Key Case 8 of 8',
+        title: 'X Internet v Rooney',
+        prompt: 'What happened, what was the issue, and what was the result?',
+        backHtml: `
+          <p><strong class="text-indigo-300">Act:</strong> Unfair Dismissals Acts 1977–2015</p>
+          <p><strong class="text-indigo-300">What Happened & Issue:</strong> A worker’s dismissal payout and company shares (RSUs) were disputed; issue was the 104-week pay cap and RSUs.</p>
+          <p><strong class="text-emerald-300">Result:</strong> Payout upheld up to 104 weeks; RSUs not counted as weekly pay.</p>
+        `
+      }
+    ];
+
+    // =========================================================
+    // 2. GLOBAL STATE & STARS
+    // =========================================================
+    let stars = 0;
+
+    function addStars(amount) {
+      stars += amount;
+      document.getElementById('global-stars').textContent = stars;
+    }
+
+    function switchTab(tabName) {
+      // Hide all sections
+      ['match', 'quiz', 'cards'].forEach((name) => {
+        document.getElementById(`view-${name}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-${name}`);
+        btn.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm');
+        btn.classList.add('text-slate-600');
+      });
+
+      // Show selected section
+      document.getElementById(`view-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-${tabName}`);
+      activeBtn.classList.add('bg-white', 'text-indigo-700', 'shadow-sm');
+      activeBtn.classList.remove('text-slate-600');
+    }
+
+    // =========================================================
+    // 3. MODE 1: STATUTE MATCH LOGIC
+    // =========================================================
+    let matchRound = 1; // 1 = Match Job, 2 = Match Key Rule/Number
+    let selectedActId = null;
+    let matchedIds = new Set();
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function renderMatchRound() {
+      selectedActId = null;
+      matchedIds = new Set();
+
+      const board = document.getElementById('match-board');
+      const completeCard = document.getElementById('match-complete');
+      const feedback = document.getElementById('match-feedback');
+
+      board.classList.remove('hidden');
+      completeCard.classList.add('hidden');
+      feedback.classList.add('hidden');
+
+      // Update headings for Round 1 vs Round 2
+      if (matchRound === 1) {
+        document.getElementById('match-stage-title').textContent = 'Round 1: Match Each Act to What It Does';
+        document.getElementById('match-instruction').innerHTML =
+          'Tap an <strong>Act</strong> on the left, then tap its <strong>Main Job</strong> on the right.';
+        document.getElementById('match-right-label').textContent = 'Step 2: Pick What It Does';
+      } else {
+        document.getElementById('match-stage-title').textContent = 'Round 2: Match Each Act to Its Key Number / Rule';
+        document.getElementById('match-instruction').innerHTML =
+          'Tap an <strong>Act</strong> on the left, then tap its <strong>Key Number / Rule</strong> on the right.';
+        document.getElementById('match-right-label').textContent = 'Step 2: Pick Key Number / Rule';
+      }
+
+      updateMatchProgress();
+
+      const leftCol = document.getElementById('match-left-col');
+      const rightCol = document.getElementById('match-right-col');
+      leftCol.innerHTML = '';
+      rightCol.innerHTML = '';
+
+      // Render left buttons (Acts)
+      STATUTES.forEach((statute) => {
+        const btn = document.createElement('button');
+        btn.id = `act-btn-${statute.id}`;
+        btn.type = 'button';
+        btn.className =
+          'w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-400 font-bold text-sm sm:text-base text-slate-900 shadow-sm transition-all';
+        btn.textContent = statute.name;
+        btn.onclick = () => selectAct(statute.id);
+        leftCol.appendChild(btn);
+      });
+
+      // Render shuffled right buttons (Jobs or Rules)
+      const shuffledRight = shuffleArray(STATUTES);
+      shuffledRight.forEach((statute) => {
+        const btn = document.createElement('button');
+        btn.id = `target-btn-${statute.id}`;
+        btn.type = 'button';
+        btn.className =
+          'w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-400 text-xs sm:text-sm font-medium text-slate-700 leading-relaxed shadow-sm transition-all';
+        btn.textContent = matchRound === 1 ? statute.job : statute.rule;
+        btn.onclick = () => selectTarget(statute.id);
+        rightCol.appendChild(btn);
+      });
+    }
+
+    function selectAct(id) {
+      if (matchedIds.has(id)) return;
+      selectedActId = id;
+
+      // Reset styles on unmatched left buttons
+      STATUTES.forEach((s) => {
+        if (!matchedIds.has(s.id)) {
+          const el = document.getElementById(`act-btn-${s.id}`);
+          el.classList.remove('border-indigo-600', 'bg-indigo-50', 'text-indigo-900', 'ring-2', 'ring-indigo-200');
+          el.classList.add('border-slate-200', 'bg-white', 'text-slate-900');
+        }
+      });
+
+      const selectedEl = document.getElementById(`act-btn-${id}`);
+      selectedEl.classList.remove('border-slate-200', 'bg-white', 'text-slate-900');
+      selectedEl.classList.add('border-indigo-600', 'bg-indigo-50', 'text-indigo-900', 'ring-2', 'ring-indigo-200');
+    }
+
+    function selectTarget(targetId) {
+      if (matchedIds.has(targetId)) return;
+
+      const feedback = document.getElementById('match-feedback');
+
+      if (!selectedActId) {
+        feedback.className =
+          'rounded-2xl p-3.5 text-sm font-semibold border bg-amber-50 border-amber-200 text-amber-900';
+        feedback.textContent = 'First tap one of the 3 Acts on the left!';
+        feedback.classList.remove('hidden');
+        return;
+      }
+
+      if (selectedActId === targetId) {
+        // Correct Match!
+        matchedIds.add(targetId);
+        addStars(10);
+
+        const actBtn = document.getElementById(`act-btn-${targetId}`);
+        const targetBtn = document.getElementById(`target-btn-${targetId}`);
+
+        [actBtn, targetBtn].forEach((el) => {
+          el.className =
+            'w-full text-left p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-bold text-xs sm:text-sm shadow-sm animate-pop cursor-default';
+          el.disabled = true;
+        });
+        actBtn.textContent = `✓ ${STATUTES.find((s) => s.id === targetId).name}`;
+
+        feedback.className =
+          'rounded-2xl p-3.5 text-sm font-semibold border bg-emerald-50 border-emerald-200 text-emerald-900';
+        feedback.textContent = 'Spot on! +10 Stars';
+        feedback.classList.remove('hidden');
+
+        selectedActId = null;
+        updateMatchProgress();
+
+        // Check if round finished
+        if (matchedIds.size === STATUTES.length) {
+          setTimeout(() => {
+            showMatchComplete();
+          }, 500);
+        }
+      } else {
+        // Incorrect Match
+        const targetBtn = document.getElementById(`target-btn-${targetId}`);
+        targetBtn.classList.add('border-rose-500', 'bg-rose-50', 'animate-shake');
+        setTimeout(() => {
+          targetBtn.classList.remove('border-rose-500', 'bg-rose-50', 'animate-shake');
+        }, 450);
+
+        feedback.className =
+          'rounded-2xl p-3.5 text-sm font-semibold border bg-rose-50 border-rose-200 text-rose-900';
+        feedback.textContent = 'Not quite—check the Act name and try again!';
+        feedback.classList.remove('hidden');
+      }
+    }
+
+    function updateMatchProgress() {
+      const count = matchedIds.size;
+      const pct = Math.round((count / STATUTES.length) * 100);
+      document.getElementById('match-progress-badge').textContent = `${count} / ${STATUTES.length} Matched`;
+      document.getElementById('match-progress-bar').style.width = `${pct}%`;
+    }
+
+    function showMatchComplete() {
+      document.getElementById('match-board').classList.add('hidden');
+      document.getElementById('match-feedback').classList.add('hidden');
+      const completeCard = document.getElementById('match-complete');
+      completeCard.classList.remove('hidden');
+
+      const title = document.getElementById('match-complete-title');
+      const text = document.getElementById('match-complete-text');
+      const btn = document.getElementById('match-next-btn');
+
+      if (matchRound === 1) {
+        title.textContent = 'Round 1 Complete! (+30 Stars)';
+        text.textContent =
+          'You matched all 3 Acts to what they do. Now match each Act to its key number and rule!';
+        btn.textContent = 'Start Round 2: Key Rules →';
+      } else {
+        title.textContent = 'All Rounds Mastered! 🎉';
+        text.textContent =
+          'You know all 3 Acts and their key rules inside out. Try the 10-question Exam Quiz next or replay!';
+        btn.textContent = 'Play Statute Match Again ↻';
+        launchConfetti();
+      }
+    }
+
+    function nextMatchRound() {
+      matchRound = matchRound === 1 ? 2 : 1;
+      renderMatchRound();
+    }
+
+    // =========================================================
+    // 4. MODE 2: QUICK EXAM QUIZ LOGIC
+    // =========================================================
+    let quizIndex = 0;
+    let quizScore = 0;
+    let quizAnswered = false;
+
+    function renderQuizQuestion() {
+      quizAnswered = false;
+      const q = QUIZ_QUESTIONS[quizIndex];
+
+      document.getElementById('quiz-card').classList.remove('hidden');
+      document.getElementById('quiz-result').classList.add('hidden');
+
+      document.getElementById('quiz-counter').textContent = `Question ${quizIndex + 1} of ${QUIZ_QUESTIONS.length}`;
+      document.getElementById('quiz-score-badge').textContent = `Score: ${quizScore}`;
+      document.getElementById('quiz-progress-bar').style.width = `${((quizIndex + 1) / QUIZ_QUESTIONS.length) * 100}%`;
+
+      document.getElementById('quiz-topic-tag').textContent = q.topic;
+      document.getElementById('quiz-question').textContent = q.question;
+
+      const optionsWrap = document.getElementById('quiz-options');
+      optionsWrap.innerHTML = '';
+
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = `quiz-opt-${idx}`;
+        btn.className =
+          'w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 text-sm sm:text-base font-semibold text-slate-800 transition-all flex items-start gap-3';
+        const letter = String.fromCharCode(65 + idx);
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">${letter}</span>
+          <span>${optText}</span>
+        `;
+        btn.onclick = () => selectQuizAnswer(idx);
+        optionsWrap.appendChild(btn);
+      });
+
+      document.getElementById('quiz-explanation').classList.add('hidden');
+      document.getElementById('quiz-next-wrap').classList.add('hidden');
+    }
+
+    function selectQuizAnswer(chosenIdx) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+
+      const q = QUIZ_QUESTIONS[quizIndex];
+      const isCorrect = chosenIdx === q.correct;
+
+      if (isCorrect) {
+        quizScore++;
+        addStars(15);
+        document.getElementById('quiz-score-badge').textContent = `Score: ${quizScore}`;
+      }
+
+      // Highlight options
+      q.options.forEach((_, idx) => {
+        const btn = document.getElementById(`quiz-opt-${idx}`);
+        btn.disabled = true;
+        btn.classList.remove('hover:border-indigo-400', 'hover:bg-indigo-50/40');
+
+        if (idx === q.correct) {
+          btn.classList.remove('border-slate-200', 'bg-white');
+          btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-950');
+        } else if (idx === chosenIdx && !isCorrect) {
+          btn.classList.remove('border-slate-200', 'bg-white');
+          btn.classList.add('border-rose-500', 'bg-rose-50', 'text-rose-950', 'animate-shake');
+        } else {
+          btn.classList.add('opacity-60');
+        }
+      });
+
+      const expBox = document.getElementById('quiz-explanation');
+      expBox.className = isCorrect
+        ? 'rounded-2xl p-4 text-sm leading-relaxed border bg-emerald-50 border-emerald-200 text-emerald-950 font-medium'
+        : 'rounded-2xl p-4 text-sm leading-relaxed border bg-amber-50 border-amber-200 text-amber-950 font-medium';
+      expBox.textContent = q.explanation;
+      expBox.classList.remove('hidden');
+
+      const nextWrap = document.getElementById('quiz-next-wrap');
+      const nextBtn = nextWrap.querySelector('button');
+      nextBtn.textContent =
+        quizIndex === QUIZ_QUESTIONS.length - 1 ? 'See Final Score →' : 'Next Question →';
+      nextWrap.classList.remove('hidden');
+    }
+
+    function nextQuizQuestion() {
+      if (quizIndex < QUIZ_QUESTIONS.length - 1) {
+        quizIndex++;
+        renderQuizQuestion();
+      } else {
+        showQuizResult();
+      }
+    }
+
+    function showQuizResult() {
+      document.getElementById('quiz-card').classList.add('hidden');
+      const resultCard = document.getElementById('quiz-result');
+      resultCard.classList.remove('hidden');
+
+      document.getElementById('quiz-final-score').textContent = `You scored ${quizScore} out of ${QUIZ_QUESTIONS.length}`;
+
+      let msg = 'Keep practicing—you are building strong exam memory!';
+      if (quizScore >= 8) {
+        msg = 'Brilliant work! You are ready for your NCI Employment Law exam!';
+        launchConfetti();
+      } else if (quizScore >= 5) {
+        msg = 'Solid effort! Review the Flashcards for any missed cases and try again.';
+      }
+      document.getElementById('quiz-final-message').textContent = msg;
+    }
+
+    function restartQuiz() {
+      quizIndex = 0;
+      quizScore = 0;
+      renderQuizQuestion();
+    }
+
+    // =========================================================
+    // 5. MODE 3: FLASHCARDS LOGIC
+    // =========================================================
+    let currentFilter = 'all';
+    let filteredDeck = [...FLASHCARDS];
+    let cardIndex = 0;
+    let isCardFlipped = false;
+    const masteredSet = new Set();
+
+    function filterCards(filterType) {
+      currentFilter = filterType;
+
+      // Update filter button styles
+      ['all', 'statute', 'case'].forEach((type) => {
+        const btn = document.getElementById(`filter-${type}`);
+        if (type === filterType) {
+          btn.className = 'card-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition-all';
+        } else {
+          btn.className = 'card-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all';
+        }
+      });
+
+      filteredDeck =
+        filterType === 'all'
+          ? [...FLASHCARDS]
+          : FLASHCARDS.filter((item) => item.type === filterType);
+
+      cardIndex = 0;
+      renderFlashcard();
+    }
+
+    function renderFlashcard() {
+      isCardFlipped = false;
+      const inner = document.getElementById('flashcard-inner');
+      inner.classList.remove('rotate-y-180');
+
+      const card = filteredDeck[cardIndex];
+      document.getElementById('card-counter').textContent = `Card ${cardIndex + 1} of ${filteredDeck.length}`;
+      document.getElementById('card-front-badge').textContent = card.badgeFront;
+      document.getElementById('card-front-title').textContent = card.title;
+      document.getElementById('card-front-sub').textContent = card.prompt;
+
+      document.getElementById('card-back-badge').textContent =
+        card.type === 'statute' ? 'Statute Rules' : 'Act, Issue & Result';
+      document.getElementById('card-back-body').innerHTML = card.backHtml;
+    }
+
+    function flipCard() {
+      isCardFlipped = !isCardFlipped;
+      const inner = document.getElementById('flashcard-inner');
+      if (isCardFlipped) {
+        inner.classList.add('rotate-y-180');
+      } else {
+        inner.classList.remove('rotate-y-180');
+      }
+    }
+
+    function nextCard() {
+      cardIndex = (cardIndex + 1) % filteredDeck.length;
+      renderFlashcard();
+    }
+
+    function prevCard() {
+      cardIndex = (cardIndex - 1 + filteredDeck.length) % filteredDeck.length;
+      renderFlashcard();
+    }
+
+    function markCardGotIt() {
+      const card = filteredDeck[cardIndex];
+      if (!masteredSet.has(card.title)) {
+        masteredSet.add(card.title);
+        addStars(5);
+      }
+      document.getElementById('cards-mastered-count').textContent = `${masteredSet.size} / ${FLASHCARDS.length} Mastered`;
+      if (masteredSet.size === FLASHCARDS.length) {
+        launchConfetti();
+      }
+      nextCard();
+    }
+
+    function markCardPractice() {
+      const card = filteredDeck[cardIndex];
+      masteredSet.delete(card.title);
+      document.getElementById('cards-mastered-count').textContent = `${masteredSet.size} / ${FLASHCARDS.length} Mastered`;
+      nextCard();
+    }
+
+    // =========================================================
+    // 6. LIGHTWEIGHT CONFETTI CELEBRATION
+    // =========================================================
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#4f46e5', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'];
+      const pieces = Array.from({ length: 85 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        w: Math.random() * 8 + 5,
+        h: Math.random() * 6 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: Math.random() * 3 + 2.5,
+        vx: (Math.random() - 0.5) * 2.5,
+        rot: Math.random() * Math.PI * 2
+      }));
+
+      let frames = 0;
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach((p) => {
+          p.y += p.vy;
+          p.x += p.vx;
+          p.rot += 0.08;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frames++;
+        if (frames < 130) {
+          requestAnimationFrame(animate);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      animate();
+    }
+
+    // Initialize all 3 modes on window load
+    window.onload = function () {
+      renderMatchRound();
+      renderQuizQuestion();
+      renderFlashcard();
+    };
+  </script>
+</body>
+</html>
